@@ -35,6 +35,7 @@ const mandatoryGuardrails = [
 const defaultAIPreset = {
   baseURLAI: 'https://ai.electerm.org/api/ai',
   apiPathAI: '/chat/completions',
+  requiresApiKey: true,
   modelAI: 'mistral-small-latest',
   authHeaderNameAI: 'Authorization: Bearer',
   id: 'ai.electerm.org',
