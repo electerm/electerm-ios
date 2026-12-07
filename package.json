@@ -1,6 +1,6 @@
 {
   "name": "electerm-ios",
-  "version": "6.3.6",
+  "version": "6.3.7",
   "description": "electerm for iOS — a free and open-source ssh/sftp/telnet/RDP/VNC/Spice/ftp client, built on the electerm-web codebase with Capacitor.",
   "main": "src/app/app.js",
   "type": "module",
