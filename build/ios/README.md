@@ -35,7 +35,7 @@ WebView (frontend)  ── http://127.0.0.1:5577 ──►  Node.js backend (on 
 ## Prerequisites (local build)
 
 - Node.js ≥ 24
-- Xcode 16+ (with the iOS SDK + command-line tools)
+- Xcode 27 (with the iOS 27 SDK + command-line tools)
 - CocoaPods (`sudo gem install cocoapods`)
 - Python 3 (used by some build tooling)
 
@@ -77,10 +77,8 @@ profile (set in Xcode or via CI secrets).
 
 ### Unsigned build (proof of build)
 
-`.github/workflows/build-ios.yml` builds the app on a macOS runner (Capacitor
-iOS + unsigned `xcodebuild`) and uploads the unsigned `.app` as a workflow
-artifact. It does **not** produce a signed IPA — useful for verifying that
-the code compiles and the web bundle is correct.
+`.github/workflows/build-ios.yml` verifies that the app and its web bundle
+build with the iOS 27 SDK by running an unsigned device build.
 
 ### Signed build + App Store Connect upload
 

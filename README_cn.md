@@ -68,7 +68,7 @@ electerm for iOS 基于 Capacitor 与设备端 Node.js 运行时构建。在实�
 1. 本地构建应用 (见下方**开发**)，在 iOS 模拟器中运行，或从 Xcode 部署到设备。
 2. 打开 electerm，稍等片刻让引擎启动，然后连接到你的主机。
 
-> 持续构建会在每次推送到 `dev`/`main` 时产出未签名的 `.app` 作为 CI 产物。
+> 推送到 `dev` 时，CI 会验证未签名的 iOS 应用能否成功构建。
 > 若要生成已签名的 IPA，需要把你的 Apple 签名证书与描述文件加入仓库 secrets。
 
 ## 升级
@@ -96,7 +96,7 @@ build/ios/           iOS 构建脚本、Capacitor 项目、原生资源
 ## 开发
 
 ```bash
-# 需要 Node.js 24.x 与 Xcode 16+ (含 iOS SDK + 命令行工具)
+# 需要 Node.js 24.x 与 Xcode 27 (含 iOS 27 SDK + 命令行工具)
 npm config set legacy-peer-deps true
 npm i
 npm --prefix build/ios install

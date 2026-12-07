@@ -73,8 +73,8 @@ distribution certificate). For development:
    or deploy to a device from Xcode.
 2. Open electerm, wait a moment for the engine to start, and connect to your hosts.
 
-> Continuous builds produce an unsigned `.app` as a CI artifact on every push
-> to `dev`/`main`. A signed IPA requires adding your Apple signing certificate
+> CI verifies the unsigned build on pushes to `dev`.
+> A signed IPA requires adding your Apple signing certificate
 > and provisioning profile to the repository secrets.
 
 ## Upgrade
@@ -103,7 +103,7 @@ See [build/ios/README.md](build/ios/README.md) for how to build and test locally
 ## Dev
 
 ```bash
-# needs Node.js 24.x and Xcode 16+ (with the iOS SDK + command-line tools)
+# needs Node.js 24.x and Xcode 27 (with the iOS 27 SDK + command-line tools)
 npm config set legacy-peer-deps true
 npm i
 npm --prefix build/ios install

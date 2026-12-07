@@ -23,7 +23,7 @@ on:
 jobs:
   build-and-upload:
     name: Build & Upload iOS to App Store Connect
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 120
     if: ${{ !contains(github.event.head_commit.message, '[skip ci]') && !contains(github.event.head_commit.message, '[ci skip]') && !contains(github.event.head_commit.message, '[no ci]') }}
 
@@ -37,8 +37,11 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+      - name: Check iOS SDK version
+        run: |
+          sdk_version=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "Building with iOS SDK $sdk_version"
+          [[ "$sdk_version" == 27.* ]]
 
       - name: Accept Xcode license
         run: sudo xcodebuild -license accept || true
@@ -474,8 +477,6 @@ jobs:
               echo "  4. Regenerate app-specific password: https://appleid.apple.com"
               echo "  5. Increment the build number (each upload must be unique)"
               echo ""
-              echo "Alternative: Download IPA artifact and upload via Transporter.app GUI"
-              echo ""
               exit 1
             }
 
@@ -500,27 +501,6 @@ jobs:
           security delete-keychain "ios-build.keychain-db" 2>/dev/null || true
           echo "Keychain cleaned up"
 
-      # ──────────────────────────────────────────────────────────────────────
-      # Upload IPA as artifact (so you can download and inspect / manually upload)
-      # ──────────────────────────────────────────────────────────────────────
-      - name: Upload signed IPA artifact
-        if: ${{ !cancelled() && env.ipa_path != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: electerm-ios-ipa
-          path: ${{ env.ipa_path }}
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload xcarchive artifact
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: electerm-ios-xcarchive
-          path: build/ios/output/electerm.xcarchive
-          if-no-files-found: warn
-          retention-days: 3
-
       - name: Summary
         if: ${{ !cancelled() }}
         run: |
@@ -531,10 +511,6 @@ jobs:
           echo "- Commit: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
           echo "- Build number: ${{ github.run_number }}" >> $GITHUB_STEP_SUMMARY
           echo "- Bundle ID: org.electerm.electerm-ios" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Artifacts:" >> $GITHUB_STEP_SUMMARY
-          echo "- \`electerm-ios-ipa\` — signed IPA ready for App Store" >> $GITHUB_STEP_SUMMARY
-          echo "- \`electerm-ios-xcarchive\` — Xcode archive (for debugging symbol extraction)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### App Store Connect:" >> $GITHUB_STEP_SUMMARY
           if [ -n "${{ env.ipa_path }}" ]; then

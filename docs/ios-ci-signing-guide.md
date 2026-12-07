@@ -308,7 +308,7 @@ Edit the workflow's `on.push.branches` list to add your branch name.
 
 ```
 1. Checkout code
-2. Set up Node.js 24 + Xcode
+2. Set up Node.js 24 and verify the iOS 27 SDK
 3. npm i (install electerm + build tooling)
 4. npm --prefix build/ios install (install Capacitor + nodejs plugin)
 5. npm run build:ios (vite + esbuild → www/ bundle)
@@ -321,8 +321,7 @@ Edit the workflow's `on.push.branches` list to add your branch name.
 12. xcodebuild archive (signed Release build → .xcarchive)
 13. Generate ExportOptions.plist + export IPA
 14. Upload IPA to App Store Connect via altool
-15. Upload IPA + xcarchive as workflow artifacts
-16. Clean up temporary keychain
+15. Clean up temporary keychain
 ```
 
 ---
