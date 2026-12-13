@@ -1145,10 +1145,43 @@ function applyResOverlay () {
     return
   }
 
-  // ── ATS exception for localhost ──────────────────────────────────────
-  console.log('[ios] patching Info.plist ATS exception for localhost…')
   let plist = fs.readFileSync(plistPath, 'utf8')
 
+  // iOS 27 requires the scene lifecycle for apps linked with the iOS 27 SDK.
+  // Let UIKit instantiate the existing Main storyboard once, for a single scene.
+  if (!plist.includes('<key>UIApplicationSceneManifest</key>')) {
+    const legacyStoryboard = /<key>UIMainStoryboardFile<\/key>\s*<string>Main<\/string>/
+    if (!legacyStoryboard.test(plist)) {
+      throw new Error('Cannot configure the iOS window scene: Main storyboard entry missing')
+    }
+    plist = plist.replace(legacyStoryboard, `<key>UIApplicationSceneManifest</key>
+  <dict>
+    <key>UIApplicationSupportsMultipleScenes</key>
+    <false/>
+    <key>UISceneConfigurations</key>
+    <dict>
+      <key>UIWindowSceneSessionRoleApplication</key>
+      <array>
+        <dict>
+          <key>UISceneConfigurationName</key>
+          <string>Default Configuration</string>
+          <key>UISceneDelegateClassName</key>
+          <string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+          <key>UISceneStoryboardFile</key>
+          <string>Main</string>
+        </dict>
+      </array>
+    </dict>
+  </dict>`)
+    fs.writeFileSync(plistPath, plist)
+  }
+  fs.copyFileSync(
+    path.join(__dirname, 'SceneDelegate.swift'),
+    path.join(path.dirname(plistPath), 'SceneDelegate.swift')
+  )
+
+  // ── ATS exception for localhost ──────────────────────────────────────
+  console.log('[ios] patching Info.plist ATS exception for localhost…')
   if (!plist.includes('NSAppTransportSecurity')) {
     // Insert NSAppTransportSecurity dict before the closing </dict> of the root.
     // This allows the WebView to load http://127.0.0.1:5577 (the Node.js backend)
@@ -1385,6 +1418,7 @@ function applyResOverlay () {
     console.log(`[ios] registered ${fileName} in Xcode project`)
   }
   if (fs.existsSync(pbxprojPath)) {
+    ensureSwiftFileRegistered('SceneDelegate.swift', '5A1E000000000007000000A7', '5A1E000000000008000000A8')
     ensureSwiftFileRegistered('SafeAreaContainerViewController.swift', '5A1E000000000001000000A1', '5A1E000000000002000000A2')
     ensureSwiftFileRegistered('ElectermSaveBridge.swift', '5A1E000000000003000000A3', '5A1E000000000004000000A4')
     ensureSwiftFileRegistered('ElectermWindowChrome.swift', '5A1E000000000005000000A5', '5A1E000000000006000000A6')
