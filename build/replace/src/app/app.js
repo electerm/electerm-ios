@@ -2,6 +2,8 @@
  * app entry
  */
 
+// Must run before server dependencies (including Axios) inspect FormData.
+import './lib/ios-fetch.js'
 import log from './common/log.js'
 import { createApp } from './server/server.js'
 // iOS delta: see the prewarm below.
@@ -29,6 +31,9 @@ async function main () {
     setTimeout(() => process.exit(1), 100)
   }
   const server = app.listen(PORT, HOST, () => {
+    // Embedded Node runs in the iOS app's process. Publish the bound port
+    // only once listen succeeds, so the first WebView navigation can use it.
+    process.env.ELECTERM_IOS_READY_PORT = String(server.address().port)
     log.info(`server runs on http://${HOST}:${PORT}`)
     // iOS delta: the first DB access reads and parses the nedb files and
     // costs ~600 ms (measured on the Android emulator with the sql.js backend;

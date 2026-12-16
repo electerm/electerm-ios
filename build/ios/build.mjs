@@ -392,6 +392,16 @@ async function bundleBackend (shimPath) {
     // keep node built-ins external; everything else is bundled
     logLevel: 'info'
   })
+
+  // Protocol detection needs a synchronous first read. These createRequire()
+  // calls resolve at runtime, outside the ESM graph, including on direct builds.
+  await esbuild.build({
+    entryPoints: { 'zmodem2/index': 'zmodem2', 'trzsz2/index': 'trzsz2' },
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outdir: path.resolve(NODEJS_DIR, 'node_modules')
+  })
 }
 
 function copyEnv () {
@@ -502,6 +512,12 @@ const sshDir = resolve(userDataDir, '.ssh')
 mkdirSync(sshDir, { recursive: true })
 process.env.HOME = userDataDir
 
+// OpenSSH config expansion needs a local user even when no config exists.
+// The iOS sandbox has no passwd entry for os.userInfo() to look up.
+if (!process.env.USER && !process.env.USERNAME) {
+  process.env.USER = process.env.LOGNAME || 'mobile'
+}
+
 // Keep a writable temp root inside the user-data dir. A widget install from a
 // URL stages its download with
 //   fs.mkdtempSync(join(os.tmpdir(), 'electerm-widget-'))
@@ -574,11 +590,58 @@ const safeAreaContainerSwift = `import UIKit
 import Capacitor
 import WebKit
 
+/// Capacitor starts Node on a thread when it creates its bridge. Let WebKit
+/// start in parallel, but skip the local page and its cross-origin redirect
+/// if the server is ready within four seconds.
+private final class ElectermWebView: WKWebView {
+  private var firstRequest = true
+
+  override func load(_ request: URLRequest) -> WKNavigation? {
+    guard firstRequest, request.url?.scheme == "capacitor" else {
+      return super.load(request)
+    }
+    firstRequest = false
+    loadWhenReady(fallback: request, deadline: .now() + 4)
+    return nil
+  }
+
+  private func loadWhenReady(fallback: URLRequest, deadline: DispatchTime) {
+    if let value = getenv("ELECTERM_IOS_READY_PORT"),
+       let port = UInt16(String(cString: value)), port > 0,
+       let url = URL(string: "http://127.0.0.1:\\(port)/") {
+      super.load(URLRequest(url: url))
+    } else if DispatchTime.now() >= deadline {
+      // Keep the bundled loading page's timeout and Retry UI for slow boots.
+      super.load(fallback)
+    } else {
+      DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(50)) { [weak self] in
+        self?.loadWhenReady(fallback: fallback, deadline: deadline)
+      }
+    }
+  }
+}
+
+private final class ElectermBridge: CAPBridgeViewController {
+  override func webView(with frame: CGRect, configuration: WKWebViewConfiguration) -> WKWebView {
+    ElectermWebView(frame: frame, configuration: configuration)
+  }
+
+  override func capacitorDidLoad() {
+    super.capacitorDidLoad()
+    // Keep the container's theme visible while WebKit has no document.
+    webView?.isOpaque = false
+    webView?.backgroundColor = .clear
+    webView?.scrollView.backgroundColor = .clear
+    webView?.underPageBackgroundColor = .clear
+  }
+}
+
 /// Container that keeps the Capacitor web view below the status bar /
 /// Dynamic Island and above the home indicator, without requiring the
 /// web content itself to be safe-area aware.
 class SafeAreaContainerViewController: UIViewController {
-  private let bridge = CAPBridgeViewController()
+  private let bridge = ElectermBridge()
+  private var startupObservation: NSKeyValueObservation?
 
   /// Paints the status-bar / home-indicator bands with the UI theme colours.
   private var windowChrome: ElectermWindowChrome?
@@ -609,6 +672,26 @@ class SafeAreaContainerViewController: UIViewController {
       self?.setNeedsStatusBarAppearanceUpdate()
     }
     installBridges()
+    showStartupIndicator()
+  }
+
+  private func showStartupIndicator() {
+    guard let webView = bridge.webView else { return }
+    let spinner = UIActivityIndicatorView(style: .large)
+    spinner.color = UIColor(red: 0.29, green: 0.64, blue: 1, alpha: 1)
+    spinner.isUserInteractionEnabled = false
+    spinner.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(spinner)
+    NSLayoutConstraint.activate([
+      spinner.centerXAnchor.constraint(equalTo: webView.centerXAnchor),
+      spinner.centerYAnchor.constraint(equalTo: webView.centerYAnchor)
+    ])
+    spinner.startAnimating()
+    startupObservation = webView.observe(\\.isLoading, options: [.new]) { [weak self] page, _ in
+      guard !page.isLoading else { return }
+      spinner.removeFromSuperview()
+      self?.startupObservation = nil
+    }
   }
 
   override func viewDidAppear(_ animated: Bool) {
