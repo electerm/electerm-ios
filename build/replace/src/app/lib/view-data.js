@@ -18,7 +18,6 @@ import {
   extIconPath
 } from '../common/runtime-constants.js'
 import fsFunctions from '../common/fs-functions.js'
-import copy from 'json-deep-copy'
 
 // Mandatory system-prompt guardrails appended to every AI request.
 // Required to pass Apple App Store review for apps with generative AI features.
@@ -134,6 +133,6 @@ https://github.com/electerm/electerm/wiki/privacy-notice-ios`
       data[key] = opts[key]
     }
   }
-  data._global = copy(data)
-  return data
+  // The mobile build merges the entry styles into one versioned file.
+  return { ...data, _global: data, styles: [`css/style-${data.version}.css`] }
 }

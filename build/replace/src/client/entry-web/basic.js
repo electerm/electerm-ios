@@ -6,11 +6,8 @@ import '../web-components/style-overide.styl'
 import '../electerm-react/css/mobile.styl'
 import '../web-components/web-api.js'
 import '../web-components/web-pre.js'
-// iOS WKWebView never fires `contextmenu` on long-press, so antd
-// trigger=['contextMenu'] menus (sftp list, tabs, ...) would never open.
-// The module self-installs a press-and-hold polyfill; no-op off iOS.
+// Supply long presses for menus outside the shared touch handler.
 import '../web-components/ios-longpress-menu.js'
-import { get as _get } from 'lodash-es'
 
 // iOS WKWebView has no requestIdleCallback. bookmark-form's save path wraps
 // addItem/editItem in runIdle() -> window.requestIdleCallback; without this
@@ -100,11 +97,11 @@ async function load () {
     document.body.appendChild(rcs)
   }
   window.getLang = (lang = window.store?.config.language || 'en_us') => {
-    return _get(window.langMap, `[${lang}].lang`)
+    return window.langMap?.[lang]?.lang
   }
   window.translate = txt => {
     const lang = window.getLang()
-    const str = _get(lang, `[${txt}]`) || txt
+    const str = lang?.[txt] || txt
     return window.capitalizeFirstLetter(str)
   }
   await loadWorker()

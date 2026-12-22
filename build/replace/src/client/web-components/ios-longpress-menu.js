@@ -1,24 +1,7 @@
 /**
  * iOS long-press -> `contextmenu` polyfill.
  *
- * Android WebView fires a `contextmenu` DOM event on long-press, so antd
- * Dropdowns with trigger=['contextMenu'] (sftp file list, tabs, ...) open
- * their menu there. iOS WebKit never dispatches `contextmenu` for touch
- * (https://bugs.webkit.org/show_bug.cgi?id=213953), so those menus never
- * open on iOS.
- *
- * This synthesizes the event when a single finger rests ~500ms without
- * moving and then lifts — the same gesture Android reports natively, and
- * the same mechanism the terminal uses for its own menu (openContextMenuAt
- * in term-touch.js dispatches an identical MouseEvent). iOS-only: on
- * Android the OS already fires the native event, and a second synthetic one
- * would double-toggle the dropdown.
- *
- * Drag safety: sftp rows are `draggable` (desktop HTML5 DnD) and live in a
- * scrollable list, so the pending press is cancelled on any real movement,
- * on native `dragstart`, on scroll and on `touchcancel` — a drag or scroll
- * gesture can never end with a stray menu. The synthetic event is only ever
- * dispatched on `touchend`, never mid-gesture.
+ * The shared renderer handles its own draggable rows and context menus.
  *
  * The terminal is excluded: it owns its long-press gesture (word select +
  * drag to extend) and dispatches its own `contextmenu`. Text fields keep
@@ -29,6 +12,9 @@ const LONG_PRESS_MS = 500
 const MOVE_TOLERANCE_PX = 12
 
 const EXCLUDE_SELECTOR = [
+  '[data-touch-drag]',
+  '[data-touch-menu]',
+  '.sftp-table-content',
   '.term-wrap',
   '.xterm',
   '.terminal-select-text',
