@@ -48,7 +48,8 @@ const supportSessionTypes = [
   'rdp',
   'vnc',
   'ftp',
-  'spice'
+  'spice',
+  'electerm-remote'
 ]
 
 // eg: window.et.sysMenus = ['onNewSsh', 'bookmarks', 'openSetting', 'close']
