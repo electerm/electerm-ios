@@ -1,5 +1,4 @@
 import * as path from './path.js'
-import { installDownloadFromBrowserHook } from './native-file-save.js'
 import { installWindowChromeSync } from './window-chrome.js'
 
 const {
@@ -148,7 +147,16 @@ window.pre = {
     }
   },
   runSync,
-  runGlobalAsync,
+  runGlobalAsync (func, ...args) {
+    // The server returns a fixed desktop size and ignores window writes.
+    // Keep keyboard and rotation events off the worker and socket.
+    if (func === 'getScreenSize') {
+      const { width, height } = window.screen
+      return Promise.resolve({ width, height })
+    }
+    if (func === 'setWindowSize') return Promise.resolve(1)
+    return runGlobalAsync(func, ...args)
+  },
   versions: {}
 }
 
@@ -228,13 +236,6 @@ function require (name) {
 require.resolve = name => name
 
 window.require = require
-
-// iOS WKWebView has no handling for blob: URLs / `<a download>`, so the stock
-// "download from browser" flow silently does nothing there. Install a native
-// saver (Documents via @capgo/capacitor-file-sharer, with blob-anchor fallback
-// on plain web) — sftp/file-item.jsx calls it through
-// `window.et.downloadFromBrowser(path)`.
-installDownloadFromBrowserHook()
 
 // iOS only: keep the status-bar / home-indicator strips painted with the
 // *theme's* --main-dark / --main instead of the system light/dark default.

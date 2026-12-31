@@ -17,10 +17,10 @@ import '../web-components/ios-longpress-menu.js'
 // call the callback ASAP with a deadline, support options.timeout, return a
 // cancellable id.
 if (typeof window.requestIdleCallback !== 'function') {
-  window.requestIdleCallback = function (cb, options) {
+  window.requestIdleCallback = function (onIdle, options) {
     const start = Date.now()
     return setTimeout(function () {
-      cb({
+      onIdle({
         didTimeout: false,
         timeRemaining: function () {
           return Math.max(0, 50 - (Date.now() - start))

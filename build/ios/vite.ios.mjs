@@ -6,8 +6,8 @@
 // logging included). The stock web build emits ~250 chunks, 138 of which the
 // first screen pulls in — that alone measured ~2.2 s of the launch.
 //
-// Rolldown's `output.codeSplitting: false` inlines every dynamic import into
-// its entry, so the app boots from 3 files instead of 250.
+// Keep the renderer and worker self-contained. The small bootstrap loads
+// the optional remote viewer dependency only when connecting.
 //
 // `codeSplitting: false` rejects multiple inputs, so the build runs once per
 // entry (see build/ios/build.mjs) and the per-entry CSS is concatenated.
@@ -29,7 +29,7 @@ const ENTRIES = {
 // Keep this order: it decides how the per-entry CSS files are concatenated.
 export const entryNames = ['electerm', 'basic', 'worker']
 
-export function createConfig (name, outDir) {
+export function createConfig (name, outDir, clientDir) {
   return defineConfig({
     plugins: [
       react({ include: /\.(mdx|js|jsx|ts|tsx|mjs)$/ })
@@ -41,6 +41,7 @@ export function createConfig (name, outDir) {
     },
     resolve: {
       alias: {
+        ...(clientDir && { '../electerm-react': clientDir }),
         'ironrdp-wasm': resolve(cwd, 'node_modules/ironrdp-wasm/pkg/rdp_client.js'),
         '@novnc/novnc/core/rfb': resolve(cwd, 'node_modules/@novnc/novnc/core/rfb.js'),
         // @xterm/addon-ligatures pulls in lru-cache which touches
@@ -64,8 +65,7 @@ export function createConfig (name, outDir) {
         input: { [name]: ENTRIES[name] },
         output: {
           format: 'esm',
-          // Inline every dynamic import into this entry: no chunk requests.
-          codeSplitting: false,
+          codeSplitting: name === 'basic',
           entryFileNames: `js/[name]-${version}.js`,
           chunkFileNames: `chunk/[name]-${version}-[hash].js`,
           assetFileNames: chunkInfo => {

@@ -123,6 +123,26 @@ npx cap open ios
 The unsigned app is built into Xcode's DerivedData; open
 `build/ios/ios/App.xcworkspace` to run it.
 
+### Test shared client changes
+
+After installing dependencies, run the following from the repository root to
+include an unpublished Electerm renderer from a sibling checkout.
+
+```bash
+ELECTERM_CLIENT_DIR=../electerm/src/client npm run build:ios
+node --test test/mobile-bridge.spec.js
+```
+
+The build applies the iOS overrides and viewer hooks to a temporary copy.
+Omit `ELECTERM_CLIENT_DIR` to build with the pinned npm renderer. Sync the
+new assets with Capacitor before testing on a device.
+
+For a 250 ms response target, time the first and repeat taps separately.
+Check when the SSH host field accepts input, how quickly Settings and
+General open, and whether rotating the device or dismissing the keyboard
+preserves focus. Verify file saving and the system bar colors after a theme
+change.
+
 ## Sponsor this project
 
 github sponsor
