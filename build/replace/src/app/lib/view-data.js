@@ -78,6 +78,7 @@ export function buildViewData (opts = {}) {
     version: opts.version || packInfo.version,
     siteName: opts.siteName || packInfo.name,
     fsFunctions,
+    // The same build can run with a mouse or touch. Let the renderer detect input.
     isWebApp: true,
     versionFile: 'version-android.html',
     downloadUpgradeFromBrowser: true,
@@ -134,6 +135,12 @@ https://github.com/electerm/electerm/wiki/privacy-notice-ios`
       data[key] = opts[key]
     }
   }
-  // The mobile build merges the entry styles into one versioned file.
-  return { ...data, _global: data, styles: [`css/style-${data.version}.css`] }
+  // Fetch the renderer during worker initialization. basic.js still
+  // evaluates it only after the worker and native bridge are ready.
+  return {
+    ...data,
+    _global: data,
+    preloadChunks: [`js/electerm-${data.version}.js`],
+    styles: [`css/style-${data.version}.css`]
+  }
 }

@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 // The native and web builds have separate Vite configs. Apply Electerm Web's
 // viewer hooks once when installing the shared renderer, before either build.
@@ -27,8 +28,22 @@ const changes = [
   ['vnc/vnc-session.jsx', ["from './clipboard-sync.js'", "from '../../../web-components/vnc-clipboard.js'"]]
 ]
 
-for (const [file, [anchor, replacement]] of changes) {
-  const source = readFileSync(`node_modules/@electerm/electerm-react/client/components/${file}`, 'utf8')
-  if (source.split(anchor).length !== 2) throw new Error(`Electerm Web hook did not match ${file}`)
-  writeFileSync(`src/client/electerm-react/components/${file}`, source.replace(anchor, replacement))
+function applyViewerHooks (sourceDir, target) {
+  for (const [file, [anchor, replacement]] of changes) {
+    const installed = `${sourceDir}/components/${file}`
+    const source = readFileSync(installed, 'utf8')
+    if (source.split(anchor).length !== 2) throw new Error(`Electerm Web hook did not match ${file}`)
+    const result = source.replace(anchor, replacement)
+    writeFileSync(`${target}/components/${file}`, result)
+  }
+}
+
+export function prepareLocalClient (sourceDir, target) {
+  cpSync(sourceDir, target, { recursive: true })
+  cpSync('build/replace/src/client/electerm-react', target, { recursive: true })
+  applyViewerHooks(sourceDir, target)
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  applyViewerHooks('node_modules/@electerm/electerm-react/client', 'src/client/electerm-react')
 }
