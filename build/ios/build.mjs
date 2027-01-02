@@ -23,7 +23,7 @@
  *      so the pug compiler never has to run on the device.
  */
 import { build as viteBuild } from 'vite'
-import { prepareLocalClient } from '../replace/prepare-viewer.mjs'
+import { withLocalClient } from '../../src/mobile/renderer.js'
 import { createConfig, entryNames } from './vite.ios.mjs'
 import * as esbuild from 'esbuild'
 import fs from 'node:fs'
@@ -82,12 +82,8 @@ function rmrfMaybe (dir) {
 async function runVite () {
   console.log('[ios] building frontend (vite)…')
   rmrfMaybe(VITE_TMP)
-  // Keep the npm renderer intact for the next release build. The viewer
-  // hooks use relative paths to web-components, so stage beside it.
-  const local = process.env.ELECTERM_CLIENT_DIR
-  const clientDir = local && fs.mkdtempSync(path.resolve(ROOT, 'src/client/electerm-react-local-'))
-  try {
-    if (local) prepareLocalClient(path.resolve(local), clientDir)
+
+  await withLocalClient('build/replace/src/client/electerm-react', async clientDir => {
     for (const name of entryNames) {
       const outDir = path.resolve(VITE_TMP, name, 'assets')
       await viteBuild({
@@ -95,9 +91,7 @@ async function runVite () {
         logLevel: 'warn'
       })
     }
-  } finally {
-    if (clientDir) rmrfMaybe(clientDir)
-  }
+  })
 
   // Assemble dist/assets from the per-entry outputs.
   const assets = path.resolve(NODEJS_DIR, 'dist', 'assets')
@@ -373,6 +367,8 @@ async function bundleBackend (shimPath) {
     // esbuild never tries to resolve them; the guarded `import()` calls in the
     // source fall back gracefully at runtime (see DISABLE_LOCAL_TERMINAL).
     external: [
+      // Only the WebView loads the OPAQUE WASM in embedded builds.
+      '@serenity-kit/opaque',
       'node-pty',
       'serialport',
       'node-bash',
@@ -592,7 +588,7 @@ await import('./app.bundle.mjs')
 // Consequence: the two bands OUTSIDE the safe rect (status bar on top, home
 // indicator at the bottom) are the container view's own background, i.e. the
 // system default — white on a light-mode device. ElectermWindowChrome paints
-// them with the UI theme's colours instead (see window-chrome.js), which is why
+// them with the UI theme's colours instead (see window-chrome.ts), which is why
 // this VC owns one and overrides preferredStatusBarStyle.
 const safeAreaContainerSwift = `import UIKit
 import Capacitor
@@ -743,7 +739,7 @@ class SafeAreaContainerViewController: UIViewController {
 // ElectermWindowChrome.swift — the status-bar / home-indicator strips, painted
 // with the UI theme's own colours. Same feature as electerm-android's
 // ElectermWindowChrome.java; the page side is
-// build/replace/src/client/web-components/window-chrome.js.
+// src/client/web-components/window-chrome.ts.
 //
 // Bridge contract:
 //   window.ElectermChrome.getVersion() -> "1"
@@ -767,7 +763,7 @@ import WebKit
 /// Two plain coloured views sit in exactly those bands and their colour comes
 /// from the UI theme:
 ///   - the page reports the live --main-dark / --main through the
-///     ElectermChrome message handler (see window-chrome.js), so switching
+///     ElectermChrome message handler (see window-chrome.ts), so switching
 ///     theme in settings re-paints the strips immediately;
 ///   - the container's own background is kept in sync as well, so a band that
 ///     is briefly taller than the strip (rotation, keyboard, first layout) does
@@ -950,7 +946,7 @@ final class ElectermWindowChrome: NSObject, WKScriptMessageHandler {
 // project by applyResOverlay() below (the ios/ tree is gitignored and
 // rebuilt by `cap add ios` in CI, so checked-in native sources would never
 // reach the build). Keep this template in sync with the protocol expected by
-// build/replace/src/client/web-components/native-file-save.js:
+// src/client/web-components/native-file-save.ts:
 //   window.ElectermNative.getVersion() -> "1"
 //   saveUrl(url, fallbackName, callbackId)
 //   saveBase64(filename, base64Data, contentType, callbackId)
@@ -1437,7 +1433,7 @@ function applyResOverlay () {
   // there and the browser download path cannot work. The bridge exposes
   // window.ElectermNative (same protocol as Android's ElectermSaveBridge)
   // so downloads land in Documents (visible in the Files app). See
-  // build/replace/src/client/web-components/native-file-save.js.
+  // src/client/web-components/native-file-save.ts.
   const saveBridgePath = path.resolve(__dirname, 'ios', 'App', 'App', 'ElectermSaveBridge.swift')
   fs.writeFileSync(saveBridgePath, electermSaveBridgeSwift)
   console.log('[ios] refreshed ElectermSaveBridge.swift')
@@ -1448,7 +1444,7 @@ function applyResOverlay () {
   // inside the safe area), so the page has to hand their colours over. Losing
   // this file builds fine and silently gives the app system-white strips
   // around a dark theme. See
-  // build/replace/src/client/web-components/window-chrome.js.
+  // src/client/web-components/window-chrome.ts.
   const chromeBridgePath = path.resolve(__dirname, 'ios', 'App', 'App', 'ElectermWindowChrome.swift')
   fs.writeFileSync(chromeBridgePath, electermWindowChromeSwift)
   console.log('[ios] refreshed ElectermWindowChrome.swift')

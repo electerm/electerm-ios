@@ -24,7 +24,7 @@
  * runs it from the package root, and the rest of this file already assumes that.
  */
 import { writeFile, mkdir } from 'node:fs/promises'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, readdirSync } from 'node:fs'
 import { resolve, relative, join, sep } from 'node:path'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -194,6 +194,9 @@ if (upToDate) {
       cwd: TMP,
       strip: 1 // remove the top-level "<repo>-<branch>/" directory
     })
+
+    // Apply the shared mobile sources before the platform replacements.
+    cpSync(resolve(TMP, 'src/mobile/overrides'), resolve(TMP, 'src'), { recursive: true })
 
     echo('syncing src/ from the source archive…')
     shellRm('-rf', 'src')
